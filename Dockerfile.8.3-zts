@@ -39,7 +39,6 @@ RUN set -eux; \
     docker-php-ext-install bcmath \
         mysqli pcntl pdo_mysql pgsql pdo_pgsql shmop soap sockets sysvsem opcache zip; \
     docker-php-ext-configure gd --with-libdir=/usr/include --with-avif --with-webp --with-jpeg --with-freetype; \
-    pecl install vips; \
     pecl install memcached; \
     pecl install mongodb; \
 	pecl install -D 'enable-openssl="yes" enable-http2="yes" enable-mysqlnd="yes" enable-swoole-json="yes" enable-swoole-curl="yes" enable-cares="yes" enable-swoole-sqlite="yes" enable-swoole-pgsql="yes" enable-swoole-thread="yes" ' swoole; \
@@ -48,7 +47,6 @@ RUN set -eux; \
     docker-php-ext-enable protobuf; \
 	docker-php-ext-enable yaml; \
 	docker-php-ext-enable zip; \
-    docker-php-ext-enable vips; \
     docker-php-ext-enable memcached; \
     docker-php-ext-enable mongodb; \
 	docker-php-ext-enable swoole; \
