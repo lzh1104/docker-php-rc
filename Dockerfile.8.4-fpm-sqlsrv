@@ -1,4 +1,4 @@
-FROM php:8.4-fpm-trixie
+FROM php:8.4-fpm-bookworm
 
 LABEL maintainer="lzh1104 <wwwlzhcom@163.com>"
 
@@ -63,7 +63,7 @@ RUN set -eux; \
 	# optional: for bcp and sqlcmd
 	ACCEPT_EULA=Y apt-get install -y mssql-tools; \
 	echo 'export PATH="$PATH:/opt/mssql-tools/bin"' >> ~/.bashrc; \
-	source ~/.bashrc; \
+	export PATH="$PATH:/opt/mssql-tools/bin"; \
 	# optional: for unixODBC development headers
 	apt-get install -y unixodbc-dev; \
 	# required: the driver links libgssapi_krb5.so.2 but the package doesn't declare it
@@ -126,8 +126,11 @@ RUN set -eux; \
 	\
 	rm -rf /tmp/pear ~/.pearrc; \
 	\
-    rm /tmp/* -rf
+    rm /tmp/* -rf; \
+	echo $PATH
+
+ENV PATH="$PATH:/opt/mssql-tools/bin"
 
 # install composer
-RUN curl -sS https://getcomposer.org/installer | php \
+RUN echo $PATH &&  curl -sS https://getcomposer.org/installer | php \
     && mv composer.phar /usr/local/bin/composer && composer config -g repos.packagist composer https://mirrors.tencent.com/composer/
