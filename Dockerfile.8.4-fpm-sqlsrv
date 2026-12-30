@@ -18,7 +18,7 @@ RUN set -eux; \
 			zip \
 			unzip \
 			protobuf-compiler \
-			imagemagick6-dev \
+			libmagickwand-7.q16-dev \
         	libmcrypt-dev \
         	libxml2-dev \
         	libzip-dev \
