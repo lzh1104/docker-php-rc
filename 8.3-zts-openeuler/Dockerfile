@@ -6,7 +6,7 @@
 
 FROM openeuler/openeuler:24.03-lts
 
-RUN sed -i 's/repo.openeuler.org/mirrors.aliyun.com\/openeuler/g' /etc/yum.repos.d/openEuler.repo && dnf makecache
+# RUN sed -i 's/repo.openeuler.org/mirrors.aliyun.com\/openeuler/g' /etc/yum.repos.d/openEuler.repo && dnf makecache
 
 # prevent OpenEuler's PHP packages from being installed
 RUN set -eux; \
@@ -88,7 +88,8 @@ RUN set -eux; \
 RUN set -eux; \
 	\
 	cd /usr/src; \
-	curl -fsSL -o libiconv-1.18.tar.gz https://mirrors.aliyun.com/gnu/libiconv/libiconv-1.18.tar.gz; \
+	# curl -fsSL -o libiconv-1.18.tar.gz https://mirrors.aliyun.com/gnu/libiconv/libiconv-1.18.tar.gz; \
+	curl -fsSL -o libiconv-1.18.tar.gz https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.18.tar.gz; \
 	tar -zxvf libiconv-1.18.tar.gz; \
 	cd libiconv-1.18; \
 	./configure --prefix=/usr; \
@@ -113,7 +114,6 @@ RUN set -eux; \
 		openssl-devel \
 		libxml2-devel \
 		zlib-devel \
-		libavif-devel \
 		libwebp-devel \
 		libjpeg-turbo-devel \
 		libXpm-devel \
@@ -125,8 +125,8 @@ RUN set -eux; \
 		CPPFLAGS="$PHP_CPPFLAGS" \
 		LDFLAGS="$PHP_LDFLAGS" \
 # https://github.com/php/php-src/blob/d6299206dd828382753453befd1b915491b741c6/configure.ac#L1496-L1511
-		PHP_BUILD_PROVIDER='https://github.com/docker-library/php' \
-		PHP_UNAME='Linux - Docker' \
+		PHP_BUILD_PROVIDER='https://github.com/lzh1104/docker-php-rc' \
+		PHP_UNAME='OpenEuler - Docker' \
 	; \
 	docker-php-source extract; \
 	cd /usr/src/php; \
