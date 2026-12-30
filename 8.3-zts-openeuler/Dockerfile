@@ -113,6 +113,11 @@ RUN set -eux; \
 		openssl-devel \
 		libxml2-devel \
 		zlib-devel \
+		libavif-devel \
+		libwebp-devel \
+		libjpeg-turbo-devel \
+		libXpm-devel \
+		freetype-devel \
 	; \
 	\
 	export \
@@ -165,7 +170,7 @@ RUN set -eux; \
 		--with-sqlite3=/usr \
 		\
 		--with-curl \
-		--with-iconv=/usr/bin \
+		--with-iconv=/usr \
 		--with-openssl \
 		--with-readline \
 		--with-zlib \
@@ -207,10 +212,6 @@ RUN set -eux; \
 	\
 	dnf remove -y $(rpm -qa | grep -v '^gpg\|^curl\|^xz\|^ca-certificates\|^libargon2\|^libcurl\|^readline\|^libsodium\|^sqlite\|^openssl\|^libxml2\|^zlib') --exclude=python3-dnf --exclude=setup || : ; \
 	dnf clean all; \
-	\
-# update pecl channel definitions https://github.com/docker-library/php/issues/443
-	pecl update-channels; \
-	rm -rf /tmp/pear ~/.pearrc; \
 	\
 # smoke test
 	php --version
