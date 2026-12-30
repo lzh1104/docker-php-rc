@@ -18,7 +18,7 @@ RUN set -eux; \
 			zip \
 			unzip \
 			protobuf-compiler \
-			
+			imagemagick6-dev \
         	libmcrypt-dev \
         	libxml2-dev \
         	libzip-dev \
@@ -57,7 +57,7 @@ RUN set -eux; \
     \
     savedAptMark="$(apt-mark showmanual)"; \
     apt-get update; \
-    apt-get install -y --no-install-recommends tzdata; \
+    apt-get install -y --no-install-recommends tzdata libtool; \
 	ACCEPT_EULA=Y apt-get install -y msodbcsql17; \
 	\
 	# optional: for bcp and sqlcmd
