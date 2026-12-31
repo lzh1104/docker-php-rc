@@ -1,136 +1,97 @@
-FROM php:8.4-fpm-bookworm
+FROM debian:bookworm-slim
 
-LABEL maintainer="lzh1104 <wwwlzhcom@163.com>"
+ENV DEBIAN_FRONTEND=noninteractive \
+    PHP_VERSION=8.4 \
+    COMPOSER_ALLOW_SUPERUSER=1
 
-# WORKDIR /var/www/html
+# 1. 基础依赖 + Sury 源密钥
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl gnupg lsb-release \
+    && curl -sSLo /tmp/debsuryorg-archive-keyring.deb \
+       https://packages.sury.org/debsuryorg-archive-keyring.deb \
+    && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
+    && rm -f /tmp/debsuryorg-archive-keyring.deb
 
-# use mirror tsinghua
+# 2. 写入 Sury PHP 源（Bookworm）
+RUN echo "deb https://packages.sury.org/php/ bookworm main" \
+    > /etc/apt/sources.list.d/php.list \
+    && apt-get update
 
-RUN set -eux; \
-	\
-	apt-get update; \
-	apt-get install -y --no-install-recommends procps\
-			libvips42 \
-			libffi-dev \
-			libexif-dev \
-			libheif-dev \
-        	libssl-dev \
-			zip \
-			unzip \
-			protobuf-compiler \
-			libmagickwand-7.q16-dev \
-        	libmcrypt-dev \
-        	libxml2-dev \
-        	libzip-dev \
-        	libmemcached-dev \
-        	libsqlite3-dev \
-        	libavif-dev libgd-dev libpng-dev \
-        	libwebp-dev libjpeg-dev \
-			libpq-dev \
-        	libfreetype-dev libcurl4-openssl-dev; \
-    	\
-	rm -rf /var/lib/apt/lists/*
+# 3. 安装 PHP-FPM 8.4、所需扩展、vips 命令行工具
+RUN apt-get install -y --no-install-recommends \
+    php${PHP_VERSION}-fpm \
+    php${PHP_VERSION}-cli \
+    php${PHP_VERSION}-common \
+    php${PHP_VERSION}-dev \
+    php${PHP_VERSION}-apcu \
+    php${PHP_VERSION}-bcmath \
+    php${PHP_VERSION}-gd \
+    php${PHP_VERSION}-imagick \
+    php${PHP_VERSION}-mcrypt \
+    php${PHP_VERSION}-pcntl \
+    php${PHP_VERSION}-pdo-mysql \
+    php${PHP_VERSION}-mysqli \
+    php${PHP_VERSION}-shmop \
+    php${PHP_VERSION}-soap \
+    php${PHP_VERSION}-sockets \
+    php${PHP_VERSION}-sysvsem \
+    php${PHP_VERSION}-xmlrpc \
+    php${PHP_VERSION}-opcache \
+    php${PHP_VERSION}-zip \
+    php${PHP_VERSION}-redis \
+    php${PHP_VERSION}-memcached \
+    php${PHP_VERSION}-mongodb \
+    libvips42 \
+    libvips-tools \
+    unzip \
+    git \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN set -eux; \
-    \
-	curl -fL --output /tmp/pie.phar https://github.com/php/pie/releases/latest/download/pie.phar; \
-  	mv /tmp/pie.phar /usr/local/bin/pie; \
-  	chmod +x /usr/local/bin/pie; \
-	php /usr/local/bin/pie --version
+# 4. 安装 Microsoft ODBC 驱动 18 及 unixODBC 开发头文件
+RUN curl -fsSLO https://packages.microsoft.com/config/debian/12/packages-microsoft-prod.deb \
+    && dpkg -i packages-microsoft-prod.deb \
+    && rm packages-microsoft-prod.deb \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends \
+       msodbcsql18 \
+       unixodbc-dev \
+       gcc g++ make autoconf pkg-config \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN set -eux; \
-    \
-	debian_version=$(grep VERSION_ID /etc/os-release | cut -d '"' -f 2 | cut -d '.' -f 1); \
-	case "$debian_version" in \
-		8|9|10|11|12|13) ;; \
-		*) echo "Debian $debian_version is not currently supported." >&2; exit 1 ;; \
-	esac; \
-	\
-	# Download the package to configure the Microsoft repo
-	curl -fsSLO "https://packages.microsoft.com/config/debian/$debian_version/packages-microsoft-prod.deb" || exit 1; \
-	# Install the package
-	dpkg -i packages-microsoft-prod.deb; \
-	# Delete the file
-	rm packages-microsoft-prod.deb
-	
-RUN set -eux; \
-    \
-    savedAptMark="$(apt-mark showmanual)"; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends tzdata libtool; \
-	ACCEPT_EULA=Y apt-get install -y msodbcsql17; \
-	\
-	# optional: for bcp and sqlcmd
-	ACCEPT_EULA=Y apt-get install -y mssql-tools; \
-	echo 'export PATH="$PATH:/opt/mssql-tools/bin"' >> ~/.bashrc; \
-	export PATH="$PATH:/opt/mssql-tools/bin"; \
-	# optional: for unixODBC development headers
-	apt-get install -y unixodbc-dev; \
-	# required: the driver links libgssapi_krb5.so.2 but the package doesn't declare it
-	apt-get install -y libgssapi-krb5-2; \
-	\
-    ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime; \
-    echo "Asia/Shanghai" > /etc/timezone; \
-    apt-get install -y --no-install-recommends \
-        $PHPIZE_DEPS \
-        # linux-headers \
-        ; \
-	\
-    gnuArch="$(dpkg-architecture --query DEB_BUILD_GNU_TYPE)"; \
-    debMultiarch="$(dpkg-architecture --query DEB_BUILD_MULTIARCH)"; \
-    cd /tmp && \
-    wget https://github.com/emcrisostomo/fswatch/releases/download/1.18.3/fswatch-1.18.3.tar.gz \
-    && tar -xzvf fswatch-1.18.3.tar.gz \
-    && cd fswatch-1.18.3 \
-    && ./configure --build="$gnuArch" --prefix=/usr && make && make install \
-    && rm /tmp/fswatch-1.18.3 -rf; \
-    export CFLAGS="$PHP_CFLAGS" \
-        CPPFLAGS="$PHP_CPPFLAGS" \
-        LDFLAGS="$PHP_LDFLAGS" \
-	; \
-    pie install phpredis/phpredis; \
-    pie install apcu/apcu; \
-	pie install google/protobuf-ext; \
-    docker-php-ext-install bcmath exif ffi \
-        mysqli pcntl pdo_mysql pgsql pdo_pgsql shmop soap sockets sysvsem opcache zip; \
-    docker-php-ext-configure gd --with-libdir=/usr/include --with-avif --with-webp --with-jpeg --with-freetype; \
-    docker-php-ext-install gd; \
-    pie install imagick/imagick; \
-    pie install php-memcached/php-memcached; \
-	pie install mongodb/mongodb-extension; \
-	pie install xdebug/xdebug; \
-	pie install microsoft/sqlsrv; \
-	pie install microsoft/pdo_sqlsrv; \
-	echo "zend.max_allowed_stack_size=-1\nffi.enable=true" > /usr/local/etc/php/conf.d/10-ffi.ini; \
+# 5. 安装 PIE（PHP 扩展安装器）
+RUN curl -fL --output /usr/local/bin/pie \
+    https://github.com/php/pie/releases/latest/download/pie.phar \
+    && chmod +x /usr/local/bin/pie \
+    && pie --version
 
-# Chane TimeZone
-    cp $PHP_INI_DIR/php.ini-development $PHP_INI_DIR/php.ini; \
-#   && cp $PHP_INI_DIR/php.ini-production $PHP_INI_DIR/php.ini \
-    sed -i 's/;date.timezone =/date.timezone = "Asia\/Shanghai"/g' $PHP_INI_DIR/php.ini; \
-	\
-# delete php source	
-	docker-php-source delete; \
-# reset apt-mark's "manual" list so that "purge --auto-remove" will remove all build dependencies
-	apt-mark auto '.*' > /dev/null; \
-	[ -z "$savedAptMark" ] || apt-mark manual $savedAptMark; \
-	find /usr/local -type f -executable -exec ldd '{}' ';' \
-		| awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); print so }' \
-		| sort -u \
-		| xargs -r dpkg-query --search \
-		| cut -d: -f1 \
-		| sort -u \
-		| xargs -r apt-mark manual \
-	; \
-	apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
-	rm -rf /var/lib/apt/lists/*; \
-	\
-	rm -rf /tmp/pear ~/.pearrc; \
-	\
-    rm /tmp/* -rf; \
-	echo $PATH
+# 6. 用 PIE 安装 sqlsrv 和 pdo_sqlsrv（指定 PHP 8.4 的 php-config）
+RUN pie install --with-php-config=/usr/bin/php-config8.4 microsoft/sqlsrv \
+    && pie install --with-php-config=/usr/bin/php-config8.4 microsoft/pdo_sqlsrv
 
-ENV PATH="$PATH:/opt/mssql-tools/bin"
+# 7. 为 FPM 和 CLI 显式启用扩展（确保 Web SAPI 也加载）
+RUN printf "; priority=20\nextension=sqlsrv.so\n" \
+       > /etc/php/${PHP_VERSION}/mods-available/sqlsrv.ini \
+    && printf "; priority=30\nextension=pdo_sqlsrv.so\n" \
+       > /etc/php/${PHP_VERSION}/mods-available/pdo_sqlsrv.ini \
+    && phpenmod -v ${PHP_VERSION} sqlsrv pdo_sqlsrv
 
-# install composer
-RUN echo $PATH &&  curl -sS https://getcomposer.org/installer | php \
-    && mv composer.phar /usr/local/bin/composer && composer config -g repos.packagist composer https://mirrors.tencent.com/composer/
+# 8. 安装 Composer
+RUN curl -sS https://getcomposer.org/installer | php -- \
+    --install-dir=/usr/local/bin --filename=composer \
+    && composer --version
+
+# 9. PHP-FPM 配置：监听 9000，前台运行
+RUN sed -i 's/^listen = .*/listen = 9000/' \
+    /etc/php/${PHP_VERSION}/fpm/pool.d/www.conf \
+    && sed -i 's/^;clear_env = no/clear_env = no/' \
+    /etc/php/${PHP_VERSION}/fpm/pool.d/www.conf
+
+# 10. 验证：PHP 扩展 + vips 命令行 + sqlsrv/pdo_sqlsrv
+RUN php -m | grep -E 'apcu|bcmath|gd|imagick|mcrypt|pcntl|pdo_mysql|mysqli|shmop|soap|sockets|sysvsem|xmlrpc|Zend OPcache|zip|redis|memcached|mongodb|sqlsrv|pdo_sqlsrv' \
+    && php --ri sqlsrv | grep -q 'ExtensionVer' \
+    && php --ri pdo_sqlsrv | grep -q 'ExtensionVer' \
+    && vips --version
+
+EXPOSE 9000
+
+CMD ["php-fpm8.4", "-F"]
